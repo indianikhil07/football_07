@@ -19,14 +19,14 @@ let animationFrameId = null;
 // Physics constants
 const GRAVITY = 0.5;
 const JUMP_FORCE = -8;
-const GROUND_Y = canvas.height - 50;
+const GROUND_Y = canvas.height - 50; // Where ground starts
 
 // Game objects
 let ball = {
     x: canvas.width / 2, y: canvas.height / 2,
     vx: 3, vy: 0,
     radius: 15,
-    color: '#FFD700'
+    color: '#FFD700' // Yellow
 };
 
 let players = {
@@ -44,52 +44,146 @@ let players = {
     }
 };
 
+// Goal definitions (used for collision and drawing)
 let goals = {
-    left: { x: 0, y: canvas.height / 2 - 50, width: 20, height: 100 },
-    right: { x: canvas.width - 20, y: canvas.height / 2 - 50, width: 20, height: 100 }
+    left: { x: 10, y: canvas.height / 2 - 60, width: 30, height: 120 },
+    right: { x: canvas.width - 40, y: canvas.height / 2 - 60, width: 30, height: 120 }
 };
 
-// ========== DRAWING FUNCTIONS ==========
+// ========== DRAWING FUNCTIONS (Enhanced) ==========
 function drawSky() {
-    // Background handled by CSS gradient, nothing to do here
+    // Create vertical gradient for sky
+    const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    gradient.addColorStop(0, '#1e90ff');   // Dodger blue at top
+    gradient.addColorStop(0.7, '#87ceeb'); // Sky blue
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, canvas.width, GROUND_Y);
+}
+
+function drawGround() {
+    // Brown ground
+    ctx.fillStyle = '#8B4513'; // Saddle brown
+    ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+    
+    // Grass edge (optional detail)
+    ctx.fillStyle = '#228B22';
+    ctx.fillRect(0, GROUND_Y - 3, canvas.width, 3);
 }
 
 function drawSun() {
     ctx.beginPath();
-    ctx.arc(100, 100, 50, 0, Math.PI * 2);
+    ctx.arc(120, 80, 45, 0, Math.PI * 2);
     ctx.fillStyle = '#FFD700';
     ctx.shadowColor = '#FFA500';
-    ctx.shadowBlur = 20;
+    ctx.shadowBlur = 30;
     ctx.fill();
     ctx.shadowBlur = 0;
+    
+    // Sun rays
+    ctx.strokeStyle = '#FFD700';
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 12; i++) {
+        let angle = i * (Math.PI / 6);
+        let dx = Math.cos(angle) * 60;
+        let dy = Math.sin(angle) * 60;
+        ctx.beginPath();
+        ctx.moveTo(120 + Math.cos(angle) * 50, 80 + Math.sin(angle) * 50);
+        ctx.lineTo(120 + dx, 80 + dy);
+        ctx.stroke();
+    }
 }
 
 function drawGoals() {
-    ctx.fillStyle = '#ffffff';
+    // Left goal posts
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineCap = 'round';
+    
+    // Left goal frame
+    ctx.beginPath();
+    ctx.moveTo(goals.left.x, goals.left.y);
+    ctx.lineTo(goals.left.x, goals.left.y + goals.left.height);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(goals.left.x + goals.left.width, goals.left.y);
+    ctx.lineTo(goals.left.x + goals.left.width, goals.left.y + goals.left.height);
+    ctx.stroke();
+    // Crossbar
+    ctx.beginPath();
+    ctx.moveTo(goals.left.x - 5, goals.left.y);
+    ctx.lineTo(goals.left.x + goals.left.width + 5, goals.left.y);
+    ctx.stroke();
+    
+    // Right goal frame
+    ctx.beginPath();
+    ctx.moveTo(goals.right.x, goals.right.y);
+    ctx.lineTo(goals.right.x, goals.right.y + goals.right.height);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(goals.right.x + goals.right.width, goals.right.y);
+    ctx.lineTo(goals.right.x + goals.right.width, goals.right.y + goals.right.height);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(goals.right.x - 5, goals.right.y);
+    ctx.lineTo(goals.right.x + goals.right.width + 5, goals.right.y);
+    ctx.stroke();
+    
+    // Net effect (semi-transparent mesh)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
     ctx.fillRect(goals.left.x, goals.left.y, goals.left.width, goals.left.height);
     ctx.fillRect(goals.right.x, goals.right.y, goals.right.width, goals.right.height);
 }
 
 function drawBall() {
+    // Ball shadow on ground
+    ctx.beginPath();
+    ctx.ellipse(ball.x, GROUND_Y + 5, ball.radius * 0.8, 5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.fill();
+    
+    // Ball
     ctx.beginPath();
     ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
     ctx.fillStyle = ball.color;
     ctx.fill();
+    // Highlight
+    ctx.beginPath();
+    ctx.arc(ball.x - 5, ball.y - 5, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFF8DC';
+    ctx.fill();
 }
 
 function drawPlayers() {
-    // Left player (hemisphere)
+    // Player shadow
+    [players.left, players.right].forEach(p => {
+        ctx.beginPath();
+        ctx.ellipse(p.x, GROUND_Y + 3, 30, 6, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.fill();
+    });
+
+    // Left player (hemisphere with eyes)
     ctx.beginPath();
     ctx.arc(players.left.x, players.left.y, 30, 0, Math.PI, true);
     ctx.fillStyle = players.left.color;
     ctx.fill();
+    ctx.strokeStyle = '#2c3e50';
+    ctx.lineWidth = 2;
+    ctx.stroke();
     // Eyes
-    ctx.fillStyle = '#000';
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(players.left.x - 10, players.left.y - 15, 4, 0, Math.PI * 2);
+    ctx.arc(players.left.x - 10, players.left.y - 15, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(players.left.x + 10, players.left.y - 15, 4, 0, Math.PI * 2);
+    ctx.arc(players.left.x + 10, players.left.y - 15, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.arc(players.left.x - 10, players.left.y - 15, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(players.left.x + 10, players.left.y - 15, 3, 0, Math.PI * 2);
     ctx.fill();
 
     // Right player
@@ -97,12 +191,22 @@ function drawPlayers() {
     ctx.arc(players.right.x, players.right.y, 30, 0, Math.PI, true);
     ctx.fillStyle = players.right.color;
     ctx.fill();
-    ctx.fillStyle = '#000';
+    ctx.strokeStyle = '#2c3e50';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(players.right.x - 10, players.right.y - 15, 4, 0, Math.PI * 2);
+    ctx.arc(players.right.x - 10, players.right.y - 15, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(players.right.x + 10, players.right.y - 15, 4, 0, Math.PI * 2);
+    ctx.arc(players.right.x + 10, players.right.y - 15, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.arc(players.right.x - 10, players.right.y - 15, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(players.right.x + 10, players.right.y - 15, 3, 0, Math.PI * 2);
     ctx.fill();
 }
 
@@ -110,26 +214,30 @@ function drawPlayers() {
 function updateBall() {
     ball.x += ball.vx;
     ball.y += ball.vy;
-
-    // Gravity and friction
+    
     ball.vy += GRAVITY;
     ball.vx *= 0.99;
-
+    
     // Ground bounce
     if (ball.y + ball.radius > GROUND_Y) {
         ball.y = GROUND_Y - ball.radius;
         ball.vy *= -0.7;
     }
+    
+    // Ceiling bounce (optional)
+    if (ball.y - ball.radius < 0) {
+        ball.y = ball.radius;
+        ball.vy *= -0.5;
+    }
 }
 
 function updatePlayers() {
-    // Gravity for both players
     players.left.vy += GRAVITY;
     players.right.vy += GRAVITY;
     players.left.y += players.left.vy;
     players.right.y += players.right.vy;
-
-    // Ground collision
+    
+    // Ground collision for players
     if (players.left.y + 30 > GROUND_Y) {
         players.left.y = GROUND_Y - 30;
         players.left.vy = 0;
@@ -146,7 +254,7 @@ function jump(player) {
     }
 }
 
-// ========== COLLISION DETECTION ==========
+// ========== COLLISION ==========
 function checkBallPlayerCollision(player) {
     const dx = ball.x - player.x;
     const dy = ball.y - player.y;
@@ -176,15 +284,15 @@ function updateScore() {
 function checkCollisions() {
     checkBallPlayerCollision(players.left);
     checkBallPlayerCollision(players.right);
-
-    // Goal for right player (ball hits left goal)
+    
+    // Left goal (score for right player)
     if (ball.x - ball.radius < goals.left.x + goals.left.width &&
         ball.y > goals.left.y && ball.y < goals.left.y + goals.left.height) {
         players.right.score++;
         updateScore();
         resetBall();
     }
-    // Goal for left player (ball hits right goal)
+    // Right goal (score for left player)
     if (ball.x + ball.radius > goals.right.x &&
         ball.y > goals.right.y && ball.y < goals.right.y + goals.right.height) {
         players.left.score++;
@@ -198,7 +306,7 @@ function updateAI() {
     const aiPlayer = players.right;
     const targetY = ball.y;
     const diffY = targetY - aiPlayer.y;
-
+    
     let speed, reactionDelay;
     if (aiDifficulty === 'easy') {
         speed = 0.05;
@@ -206,18 +314,15 @@ function updateAI() {
     } else if (aiDifficulty === 'medium') {
         speed = 0.1;
         reactionDelay = 5;
-    } else { // hard
+    } else {
         speed = 0.15;
         reactionDelay = 2;
     }
-
-    // Artificial reaction delay
+    
     if (Math.random() < 0.1 * reactionDelay) return;
-
-    // Move AI toward ball
+    
     aiPlayer.y += diffY * speed;
-
-    // AI jump logic
+    
     if (ball.y < aiPlayer.y - 50 && aiPlayer.y + 30 >= GROUND_Y) {
         jump(aiPlayer);
     }
@@ -226,24 +331,25 @@ function updateAI() {
 // ========== GAME LOOP ==========
 function gameLoop() {
     if (!gameActive) return;
-
+    
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-
+    
     drawSky();
     drawSun();
-
+    drawGround();
+    drawGoals();
+    
     updateBall();
     updatePlayers();
     checkCollisions();
-
-    drawGoals();
+    
     drawBall();
     drawPlayers();
-
+    
     if (gameMode === 'ai') {
         updateAI();
     }
-
+    
     animationFrameId = requestAnimationFrame(gameLoop);
 }
 
@@ -294,31 +400,12 @@ aiBtns.forEach(btn => {
 
 document.addEventListener('keydown', (e) => {
     if (!gameActive) return;
-
     switch(e.key) {
-        case 'w': // Player 1 jump
-            jump(players.left);
-            break;
-        case 'ArrowUp': // Player 2 jump (only in 2-player mode)
-            if (gameMode === '2p') {
-                jump(players.right);
-            }
-            break;
-        case 'a': // Player 1 left
-            players.left.x = Math.max(50, players.left.x - 10);
-            break;
-        case 'd': // Player 1 right
-            players.left.x = Math.min(canvas.width / 2 - 50, players.left.x + 10);
-            break;
-        case 'ArrowLeft': // Player 2 left (only in 2p)
-            if (gameMode === '2p') {
-                players.right.x = Math.max(canvas.width / 2 + 50, players.right.x - 10);
-            }
-            break;
-        case 'ArrowRight': // Player 2 right (only in 2p)
-            if (gameMode === '2p') {
-                players.right.x = Math.min(canvas.width - 50, players.right.x + 10);
-            }
-            break;
+        case 'w': jump(players.left); break;
+        case 'ArrowUp': if (gameMode === '2p') jump(players.right); break;
+        case 'a': players.left.x = Math.max(50, players.left.x - 10); break;
+        case 'd': players.left.x = Math.min(canvas.width / 2 - 50, players.left.x + 10); break;
+        case 'ArrowLeft': if (gameMode === '2p') players.right.x = Math.max(canvas.width / 2 + 50, players.right.x - 10); break;
+        case 'ArrowRight': if (gameMode === '2p') players.right.x = Math.min(canvas.width - 50, players.right.x + 10); break;
     }
 });
